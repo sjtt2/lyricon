@@ -68,6 +68,11 @@ object AppBridge {
         /** 是否启用震动反馈 */
         const val KEY_HAPTIC: String = "lyric_style_base_gesture_haptic"
 
+        /** 手势切到时钟后恢复歌词的秒数；0 表示手动恢复。 */
+        const val KEY_CLOCK_RESTORE_SECONDS = "lyric_style_base_gesture_clock_restore_seconds"
+        const val DEFAULT_CLOCK_RESTORE_SECONDS = 0
+        val CLOCK_RESTORE_SECONDS_RANGE = 1..60
+
         /**
          * 是否启用「根窗口触摸拦截」(StatusBarTouchHooker)
          *

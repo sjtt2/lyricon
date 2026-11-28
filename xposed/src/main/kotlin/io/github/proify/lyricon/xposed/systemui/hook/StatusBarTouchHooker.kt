@@ -29,6 +29,8 @@ object StatusBarTouchHooker {
         "com.android.systemui.statusbar.phone.StatusBarWindowView",
     )
     private const val HIT_TOLERANCE_PX = 8
+
+    private enum class ClockMode { OBSERVE, CAPTURE }
     private var unhookHandle: XposedInterface.HookHandle? = null
     private val targets = CopyOnWriteArraySet<Target>()
     private var activeGesture: GestureSession? = null
@@ -44,11 +46,19 @@ object StatusBarTouchHooker {
         fun touchPoint(event: MotionEvent, hitTolerance: Int): Point?
         fun dispatchTouchToLyric(event: MotionEvent): Boolean
         fun withSystemTouchDispatch(dispatch: () -> Unit)
+
+        /** 命中可见时钟，且有可恢复的歌词或可预览的曲目。 */
+        fun canTapClock(event: MotionEvent): Boolean = false
+
+        /** 时钟区域完成一次单击（位移未超过 touch slop）。 */
+        fun onClockTap() {}
     }
 
     private class GestureSession(
         val window: ViewGroup, val target: Target, val down: MotionEvent,
-        val offsetX: Float, val offsetY: Float, val slop: Int
+        val offsetX: Float, val offsetY: Float, val slop: Int,
+        // 时钟会话不从歌词开始，退出时不需要（也不应该）给歌词补 CANCEL
+        val clock: ClockMode? = null
     ) {
         var lyricClaimed = false
         var cancelled = false
@@ -117,6 +127,8 @@ object StatusBarTouchHooker {
         clearGesture(cancel = true)
     }
 
+    val isInstalled: Boolean get() = unhookHandle != null
+
     fun registerTarget(target: Target) { targets.add(target) }
 
     fun unregisterTarget(target: Target) {
@@ -140,17 +152,24 @@ object StatusBarTouchHooker {
         val action = event.actionMasked
         if (action == MotionEvent.ACTION_DOWN) {
             clearGesture(cancel = true)
-            if (!enabled()) return false
-            for (target in targets) {
-                val point = target.touchPoint(event, HIT_TOLERANCE_PX) ?: continue
-                val session = GestureSession(view, target, MotionEvent.obtain(event),
-                    point.x - event.x, point.y - event.y, ViewConfiguration.get(view.context).scaledTouchSlop)
-                activeGesture = session
-                val handled = session.toLyric(event)
-                if (!handled && activeGesture === session) clearGesture(cancel = false)
-                return handled
+            val capture = enabled()
+            if (capture) {
+                for (target in targets) {
+                    val point = target.touchPoint(event, HIT_TOLERANCE_PX) ?: continue
+                    val session = GestureSession(view, target, MotionEvent.obtain(event),
+                        point.x - event.x, point.y - event.y, touchSlop(view))
+                    activeGesture = session
+                    val handled = session.toLyric(event)
+                    if (!handled && activeGesture === session) clearGesture(cancel = false)
+                    return handled
+                }
             }
-            return false
+            // 关闭根窗口拦截时只旁听，系统仍收到原始 DOWN 至 UP，不吞事件也不重放。
+            val target = targets.firstOrNull { it.canTapClock(event) } ?: return false
+            val mode = if (capture) ClockMode.CAPTURE else ClockMode.OBSERVE
+            activeGesture = GestureSession(view, target, MotionEvent.obtain(event),
+                0f, 0f, touchSlop(view), mode)
+            return capture
         }
 
         val session = activeGesture ?: return false
@@ -158,6 +177,7 @@ object StatusBarTouchHooker {
         val ending = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
         try {
             if (session.cancelled) return true
+            if (session.clock != null) return routeClockGesture(session, event)
             if (session.target.longPressHandled) session.lyricClaimed = true
             if (action == MotionEvent.ACTION_POINTER_DOWN) {
                 if (!session.lyricClaimed) return yieldToSystem(session, event)
@@ -183,10 +203,35 @@ object StatusBarTouchHooker {
         }
     }
 
+    /**
+     * 时钟区域的会话只有两种去向：
+     * - 位移在容差内且抬手 → 记为一次单击，交给 [Target.onClockTap]；
+     * - 位移超过容差或出现第二根手指 → 取消单击，把整条手势让给系统（下拉通知中心）。
+     */
+    private fun routeClockGesture(session: GestureSession, event: MotionEvent): Boolean {
+        val capture = session.clock == ClockMode.CAPTURE
+        val dx = event.rawX - session.down.rawX
+        val dy = event.rawY - session.down.rawY
+        if (event.actionMasked == MotionEvent.ACTION_CANCEL) return capture
+        if (event.pointerCount > 1 || dx * dx + dy * dy >= session.slop * session.slop ||
+            event.eventTime - session.down.eventTime >= ViewConfiguration.getLongPressTimeout()) {
+            if (capture) return yieldToSystem(session, event)
+            clearGesture(cancel = false)
+            return false
+        }
+        if (event.actionMasked == MotionEvent.ACTION_UP && session.target.canTapClock(event)) {
+            session.target.onClockTap()
+        }
+        return capture
+    }
+
+    private fun touchSlop(view: View): Int =
+        ViewConfiguration.get(view.context).scaledTouchSlop
+
     private fun yieldToSystem(session: GestureSession, event: MotionEvent): Boolean {
         activeGesture = null
         try {
-            session.toLyric(event, MotionEvent.ACTION_CANCEL)
+            if (session.clock == null) session.toLyric(event, MotionEvent.ACTION_CANCEL)
             replaying = true
             session.target.withSystemTouchDispatch {
                 // Preserve source, pointer IDs/tool types, times and window-local vs raw coordinates.
@@ -212,7 +257,9 @@ object StatusBarTouchHooker {
         val session = activeGesture ?: return
         activeGesture = null
         try {
-            if (cancel && !session.cancelled) session.toLyric(session.down, MotionEvent.ACTION_CANCEL)
+            if (cancel && !session.cancelled && session.clock == null) {
+                session.toLyric(session.down, MotionEvent.ACTION_CANCEL)
+            }
         } finally { session.down.recycle() }
     }
 }

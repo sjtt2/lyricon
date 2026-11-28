@@ -50,19 +50,18 @@ object MediaTrackMeta {
      * 空白字符串、非正数时长（-1 或 0 表示未知）一律视为缺失。
      */
     fun extract(metadata: MediaMetadata): TrackMeta {
-        val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
-        val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
-        val album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM)
-        val durationMs = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
-
         return TrackMeta(
-            title = title?.takeIf { it.isNotBlank() },
-            artist = artist?.takeIf { it.isNotBlank() },
-            album = album?.takeIf { it.isNotBlank() },
-            durationMs = durationMs.takeIf { it > 0 }
+            title = metadata.trackTitle(),
+            artist = metadata.nonBlankText(MediaMetadata.METADATA_KEY_ARTIST)
+                ?: metadata.nonBlankText(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+                ?: metadata.nonBlankText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
+            album = metadata.nonBlankText(MediaMetadata.METADATA_KEY_ALBUM),
+            durationMs = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it > 0 }
         )
     }
 }
+
+internal fun MediaMetadata.nonBlankText(key: String): String? = getString(key)?.takeIf { it.isNotBlank() }
+
+internal fun MediaMetadata.trackTitle(): String? =
+    nonBlankText(MediaMetadata.METADATA_KEY_TITLE) ?: nonBlankText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)

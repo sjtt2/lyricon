@@ -11,8 +11,12 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.os.Handler
+import android.text.TextUtils
 import android.util.Log
+import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -35,6 +39,7 @@ import io.github.proify.lyricon.lyric.style.LogoStyle
 import io.github.proify.lyricon.lyric.style.LyricStyle
 import io.github.proify.lyricon.lyric.view.LayoutTransitionX
 import io.github.proify.lyricon.lyric.view.LyricPlayerView
+import io.github.proify.lyricon.lyric.view.isTitleLine
 import io.github.proify.lyricon.statusbarlyric.StatusBarLyric.LyricType.NONE
 import io.github.proify.lyricon.statusbarlyric.StatusBarLyric.LyricType.SONG
 import io.github.proify.lyricon.statusbarlyric.StatusBarLyric.LyricType.TEXT
@@ -52,6 +57,7 @@ class StatusBarLyric(
     companion object {
         const val VIEW_TAG: String = "lyricon:lyric_view"
         private const val TAG = "StatusBarLyric"
+        private const val TRACK_PREVIEW_DURATION_MS = 3_000L
 
         /* ---- 触摸反馈参数 ---- */
 
@@ -121,7 +127,8 @@ class StatusBarLyric(
             isClickable = gestureEnabled && value.isNotEmpty()
         }
 
-    fun canHandleGesture(gesture: GestureType): Boolean = gestureEnabled && gesture in enabledGestures
+    fun canHandleGesture(gesture: GestureType): Boolean =
+        trackPreview == null && gestureEnabled && gesture in enabledGestures
 
     private var touchPassThrough = false
 
@@ -158,8 +165,7 @@ class StatusBarLyric(
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 if (gestureLongPressFired) return true
                 if (!canHandleGesture(GestureType.TAP)) return false
-                // 触觉反馈:单击(可关闭)
-                triggerHaptic(HapticFeedbackConstants.KEYBOARD_TAP)
+                performTapHapticFeedback()
                 performClick()
                 gestureListener?.invoke(GestureType.TAP)
                 return true
@@ -241,6 +247,16 @@ class StatusBarLyric(
     // 主线程调度器
     private val mainHandler: Handler = Handler(context.mainLooper)
 
+    // 预览不是播放数据：独立子视图、独立计时，不向 SuperText 写入 Song 或歌词。
+    private var trackPreview: TextView? = null
+    private val endTrackPreview = Runnable { clearTrackPreview() }
+
+    /** 本控件当前显示的是曲目信息（不是歌词）。宿主可据此切换时钟，不必改播放状态。 */
+    val isTrackPreviewVisible: Boolean get() = trackPreview != null && isVisible
+
+    val canPreviewTrack: Boolean get() = !userHideLyric && !isDisabledVisible && !isSleepMode &&
+            !isHideOnLockScreen() && ((!isPlaying && !keepLyricsOnPause) || !hasLyricContent)
+
     // 当前生效的超时 Runnable
     private var lyricTimeoutTask: Runnable? = null
 
@@ -249,6 +265,7 @@ class StatusBarLyric(
         set(value) {
             if (field == value) return
             field = value
+            if (value) clearTrackPreview()
             updateVisibility()
         }
 
@@ -362,13 +379,71 @@ class StatusBarLyric(
 
     // --- 公开 API ---
 
+    /**
+     * 在时钟位置预览三秒元数据。宿主在主线程确认当前曲目正在播放且没有歌词后调用；
+     * 不需要设置播放状态。再次调用替换内容并重新计时，空白标题等同于清除。
+     */
+    fun showTrackPreview(title: String, artist: String?) {
+        if (title.isBlank() || !canPreviewTrack) {
+            clearTrackPreview()
+            return
+        }
+        val label = trackPreview ?: TextView(context).apply {
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+            includeFontPadding = false
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            trackPreview = this
+            this@StatusBarLyric.layoutTransition = null
+            textView.isVisible = false
+            logoView.forceHide = true
+            this@StatusBarLyric.addView(this)
+        }
+        label.text = if (artist.isNullOrBlank()) title.trim() else "${title.trim()} - ${artist.trim()}"
+        applyTrackPreviewStyle(label)
+        mainHandler.removeCallbacks(endTrackPreview)
+        mainHandler.postDelayed(endTrackPreview, TRACK_PREVIEW_DURATION_MS)
+        updateVisibility()
+    }
+
+    /** 仅清除预览；宿主在切换媒体源、销毁控制器时也可在主线程调用。 */
+    fun clearTrackPreview() {
+        val label = trackPreview ?: return
+        mainHandler.removeCallbacks(endTrackPreview)
+        trackPreview = null
+        removeView(label)
+        textView.isVisible = true
+        logoView.forceHide = false
+        updateVisibility()
+    }
+
+    override fun onDetachedFromWindow() {
+        clearTrackPreview()
+        super.onDetachedFromWindow()
+    }
+
+    private fun applyTrackPreviewStyle(label: TextView) {
+        // SuperText 已经解析好系统/自定义字体、字号和亮暗主题配色，复用主行的结果。
+        val look = textView.getStyle().primary
+        label.typeface = look.typeface
+        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, look.size)
+        label.setTextColor(look.color.firstOrNull() ?: currentStatusColor.firstColor())
+        label.paint.shader = if (look.color.size > 1) LinearGradient(
+            0f, 0f, label.paint.measureText(label.text.toString()).coerceAtLeast(1f), 0f,
+            look.color, null, Shader.TileMode.CLAMP
+        ) else null
+        label.setPadding(textView.paddingLeft, textView.paddingTop, textView.paddingRight, textView.paddingBottom)
+        label.layoutParams = LayoutParams(textView.layoutParams as LayoutParams)
+    }
+
     fun updateStyle(style: LyricStyle) {
-        triggerSingleTransition()
+        if (trackPreview == null) triggerSingleTransition()
         currentStyle = style
         logoView.applyStyle(style)
         updateLogoLocation()
         textView.applyStyle(style)
         updateLayoutConfig(style)
+        trackPreview?.let(::applyTrackPreviewStyle)
 
         refreshLyricTimeoutState()
         requestLayout()
@@ -378,6 +453,7 @@ class StatusBarLyric(
         currentStatusColor = color
         logoView.setStatusBarColor(color)
         textView.setStatusBarColor(color)
+        trackPreview?.let(::applyTrackPreviewStyle)
     }
 
     fun setHdrHighlightRatio(ratio: Float) {
@@ -391,6 +467,7 @@ class StatusBarLyric(
     private var lyricType = NONE
 
     fun setPlaying(playing: Boolean) {
+        if (!playing) clearTrackPreview()
         if (lastPlaying == playing) return
         Log.d(TAG, "setPlaying: $playing")
 
@@ -419,12 +496,13 @@ class StatusBarLyric(
     val enableEnterAnim get() = currentStyle.packageStyle.text.enableEnterAnim
     private var lastDisabledVisible: Boolean = false
     fun updateVisibility() {
-        val shouldShow = (isPlaying || keepLyricsOnPause)
-                && !isHideOnLockScreen()
-                && textView.shouldShow()
-                && !lyricTimedOut
-                && !isDisabledVisible
-                && !userHideLyric
+        val allowed = !isDisabledVisible && !userHideLyric && !isHideOnLockScreen()
+        if (trackPreview != null) {
+            isVisible = allowed
+            return // 独立于歌词内容、歌词超时和播放状态，不走歌词入场动画。
+        }
+        val shouldShow = allowed && (isPlaying || keepLyricsOnPause)
+                && textView.shouldShow() && !lyricTimedOut
 
         if (shouldShow == isVisible) {
             return
@@ -433,8 +511,10 @@ class StatusBarLyric(
         if (enableEnterAnim && shouldShow && !lastDisabledVisible) {
             isVisible = shouldShow
             postDelayed({
-                triggerSingleVisibilityLayoutTransition()
-                logoView.forceHide = false
+                if (trackPreview == null && isVisible) {
+                    triggerSingleVisibilityLayoutTransition()
+                    logoView.forceHide = false
+                }
             }, 0)
         } else {
             isVisible = shouldShow
@@ -445,14 +525,17 @@ class StatusBarLyric(
     }
 
     fun setSong(song: Song?) {
+        clearTrackPreview()
         lyricType = SONG
         lastSong = song
+        // 歌曲开头的合成标题不是歌词；同一 Song 可在恢复播放时再次送到这里。
+        hasLyricContent = song?.lyrics?.any { !it.isTitleLine() } == true
         textView.song = song
-        hasLyricContent = !song?.lyrics.isNullOrEmpty()
         refreshLyricTimeoutState()
     }
 
     fun setText(text: String?) {
+        clearTrackPreview()
         lyricType = TEXT
         lastText = text
 
@@ -499,7 +582,7 @@ class StatusBarLyric(
     // --- 手势识别与触摸反馈 ---
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (touchPassThrough) return false
+        if (touchPassThrough || trackPreview != null) return false
         return super.dispatchTouchEvent(event)
     }
 
@@ -613,13 +696,11 @@ class StatusBarLyric(
             .start()
     }
 
-    /**
-     * 触觉反馈统一入口:仅 [hapticEnabled] 开启时震动
-     */
-    private fun triggerHaptic(feedbackConstant: Int) {
-        if (hapticEnabled) {
-            performHapticFeedback(feedbackConstant)
-        }
+    /** 时钟与歌词共用单击反馈；歌词隐藏时，由可见的状态栏视图发出反馈。 */
+    fun performTapHapticFeedback(target: View = this) = triggerHaptic(HapticFeedbackConstants.KEYBOARD_TAP, target)
+
+    private fun triggerHaptic(feedbackConstant: Int, target: View = this) {
+        if (hapticEnabled) target.performHapticFeedback(feedbackConstant)
     }
 
     // --- 内部逻辑 ---

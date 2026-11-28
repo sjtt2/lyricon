@@ -6,48 +6,62 @@
 
 package io.github.proify.lyricon.app.activity.lyric
 
-import io.github.proify.lyricon.app.compose.OpaqueDropdownPopupTheme
-import android.content.SharedPreferences
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.proify.lyricon.app.R
 import io.github.proify.lyricon.app.bridge.AppBridge.LyricGesturePrefs
 import io.github.proify.lyricon.app.compose.AppToolBarListContainer
 import io.github.proify.lyricon.app.compose.IconActions
+import io.github.proify.lyricon.app.compose.OpaqueDropdownPopupTheme
+import io.github.proify.lyricon.app.compose.Os4DropdownPreference
+import io.github.proify.lyricon.app.compose.Os4SpinnerPreference
 import io.github.proify.lyricon.app.compose.preference.DoubleInputPreference
 import io.github.proify.lyricon.app.compose.preference.LongInputPreference
 import io.github.proify.lyricon.app.compose.preference.PreferenceValueDisplay
 import io.github.proify.lyricon.app.compose.preference.RectInputPreference
 import io.github.proify.lyricon.app.compose.preference.StringInputPreference
 import io.github.proify.lyricon.app.compose.preference.rememberBooleanPreference
+import io.github.proify.lyricon.app.compose.preference.rememberIntPreference
 import io.github.proify.lyricon.app.compose.preference.rememberStringPreference
 import io.github.proify.lyricon.app.util.LyricPrefs
 import io.github.proify.lyricon.app.util.Utils
 import io.github.proify.lyricon.app.util.editCommit
 import io.github.proify.lyricon.lyric.style.BasicStyle
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import io.github.proify.lyricon.app.compose.Os4SpinnerPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 class BasicLyricStyleActivity : AbstractLyricActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -500,37 +514,42 @@ fun BasicLyricSettingsScreen(
                     summary = stringResource(R.string.item_gesture_haptic_summary),
                 )
 
+                val (swipeLeft, setSwipeLeft) = rememberIntPreference(
+                    preferences, LyricGesturePrefs.KEY_SWIPE_LEFT, LyricGesturePrefs.DEFAULT_SWIPE_LEFT
+                )
+                val (swipeRight, setSwipeRight) = rememberIntPreference(
+                    preferences, LyricGesturePrefs.KEY_SWIPE_RIGHT, LyricGesturePrefs.DEFAULT_SWIPE_RIGHT
+                )
+                val (tap, setTap) = rememberIntPreference(
+                    preferences, LyricGesturePrefs.KEY_TAP, LyricGesturePrefs.DEFAULT_TAP
+                )
+                val (longPress, setLongPress) = rememberIntPreference(
+                    preferences, LyricGesturePrefs.KEY_LONG_PRESS, LyricGesturePrefs.DEFAULT_LONG_PRESS
+                )
                 GestureActionSpinner(
-                    preferences = preferences,
-                    key = LyricGesturePrefs.KEY_SWIPE_LEFT,
-                    default = LyricGesturePrefs.DEFAULT_SWIPE_LEFT,
+                    swipeLeft, setSwipeLeft,
                     title = stringResource(R.string.item_gesture_swipe_left),
                     iconRes = R.drawable.ic_gesture_swipe_left
                 )
-
                 GestureActionSpinner(
-                    preferences = preferences,
-                    key = LyricGesturePrefs.KEY_SWIPE_RIGHT,
-                    default = LyricGesturePrefs.DEFAULT_SWIPE_RIGHT,
+                    swipeRight, setSwipeRight,
                     title = stringResource(R.string.item_gesture_swipe_right),
                     iconRes = R.drawable.ic_gesture_swipe_right
                 )
-
                 GestureActionSpinner(
-                    preferences = preferences,
-                    key = LyricGesturePrefs.KEY_TAP,
-                    default = LyricGesturePrefs.DEFAULT_TAP,
+                    tap, setTap,
                     title = stringResource(R.string.item_gesture_tap),
                     iconRes = R.drawable.ic_gesture_tap
                 )
-
                 GestureActionSpinner(
-                    preferences = preferences,
-                    key = LyricGesturePrefs.KEY_LONG_PRESS,
-                    default = LyricGesturePrefs.DEFAULT_LONG_PRESS,
+                    longPress, setLongPress,
                     title = stringResource(R.string.item_gesture_long_press),
                     iconRes = R.drawable.ic_gesture_long_press
                 )
+                val actions = listOf(swipeLeft, swipeRight, tap, longPress)
+                if (gestureEnabled && LyricGesturePrefs.ACTION_TOGGLE_CLOCK in actions) {
+                    ClockRestorePreference(preferences)
+                }
 
                 SeekBarStyleSpinner(preferences)
             }
@@ -548,9 +567,8 @@ fun BasicLyricSettingsScreen(
  */
 @Composable
 private fun GestureActionSpinner(
-    preferences: SharedPreferences,
-    key: String,
-    default: Int,
+    action: Int,
+    onActionChange: (Int) -> Unit,
     title: String,
     iconRes: Int
 ) {
@@ -572,11 +590,6 @@ private fun GestureActionSpinner(
         DropdownItem(title = stringResource(R.string.option_gesture_toggle_clock)),
     )
 
-    val current = preferences.getInt(key, default)
-    val selectedIndex = remember(current) {
-        mutableIntStateOf(optionActions.indexOf(current).coerceAtLeast(0))
-    }
-
     OpaqueDropdownPopupTheme {
         Os4SpinnerPreference(
             startAction = {
@@ -584,14 +597,84 @@ private fun GestureActionSpinner(
             },
             title = title,
             items = optionItems,
-            selectedIndex = selectedIndex.intValue,
-            onSelectedIndexChange = {
-                selectedIndex.intValue = it
-                preferences.editCommit {
-                    putInt(key, optionActions[it])
+            selectedIndex = optionActions.indexOf(action).coerceAtLeast(0),
+            onSelectedIndexChange = { onActionChange(optionActions[it]) }
+        )
+    }
+}
+
+@Composable
+private fun ClockRestorePreference(preferences: SharedPreferences) {
+    val manual = LyricGesturePrefs.DEFAULT_CLOCK_RESTORE_SECONDS
+    val range = LyricGesturePrefs.CLOCK_RESTORE_SECONDS_RANGE
+    var seconds by rememberIntPreference(preferences, LyricGesturePrefs.KEY_CLOCK_RESTORE_SECONDS, manual)
+    val current = seconds.takeIf { it in range } ?: manual
+    val presets = listOf(manual, 2, 5)
+    val presetIndex = presets.indexOf(current)
+    val customLabel = if (presetIndex < 0) {
+        stringResource(R.string.option_clock_restore_custom_seconds, current)
+    } else {
+        stringResource(R.string.option_clock_restore_custom)
+    }
+    val title = stringResource(R.string.item_clock_restore)
+    var draft by rememberSaveable { mutableStateOf<String?>(null) }
+
+    OpaqueDropdownPopupTheme {
+        Os4DropdownPreference(
+            title = title,
+            startAction = { IconActions(painterResource(R.drawable.update_24px)) },
+            items = presets.map { value ->
+                if (value == manual) stringResource(R.string.option_clock_restore_manual)
+                else stringResource(R.string.option_clock_restore_seconds, value)
+            } + customLabel,
+            selectedIndex = if (presetIndex < 0) presets.size else presetIndex,
+            onSelectedIndexChange = { index ->
+                if (index == presets.size) {
+                    draft = current.takeIf { it in range }?.toString().orEmpty()
+                } else {
+                    seconds = presets[index]
                 }
             }
         )
+    }
+
+    draft?.let { input ->
+        val validSeconds = input.takeIf { it.all(Char::isDigit) }?.toIntOrNull()?.takeIf { it in range }
+        WindowDialog(
+            title = title,
+            summary = stringResource(R.string.hint_clock_restore_seconds, range.first, range.last),
+            show = true,
+            onDismissRequest = { draft = null }
+        ) {
+            Column(modifier = Modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                TextField(
+                    value = input,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    TextButton(
+                        text = stringResource(R.string.cancel),
+                        onClick = { draft = null },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        text = stringResource(R.string.action_save),
+                        enabled = validSeconds != null,
+                        onClick = {
+                            if (validSeconds != null) {
+                                seconds = validSeconds
+                                draft = null
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary()
+                    )
+                }
+            }
+        }
     }
 }
 

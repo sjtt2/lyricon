@@ -41,6 +41,10 @@ object SystemUIMediaUtils {
     private val activeSessions: ConcurrentHashMap<MediaSession.Token, ControllerWrapper> =
         ConcurrentHashMap<MediaSession.Token, ControllerWrapper>()
 
+    // 保留系统提供的会话优先级；activeSessions 的遍历顺序不代表当前播放器。
+    @Volatile
+    private var activeSessionOrder: Set<MediaSession.Token> = emptySet()
+
     /** * 外部监听器集合
      * 使用 [CopyOnWriteArraySet] 存储回调，支持在遍历过程中进行并发修改（注册/注销）。
      */
@@ -98,7 +102,8 @@ object SystemUIMediaUtils {
     private fun updateCallbackRegistrations(controllers: List<MediaController>?) {
         // 提取最新 Token 集合用于比对差集
         val newTokens: Set<MediaSession.Token> =
-            controllers?.map { it.sessionToken }?.toSet() ?: emptySet()
+            controllers?.mapTo(LinkedHashSet()) { it.sessionToken } ?: emptySet()
+        activeSessionOrder = newTokens
 
         // 1. 移除并销毁已失效的会话
         val iterator = activeSessions.entries.iterator()
@@ -225,6 +230,42 @@ object SystemUIMediaUtils {
         return activeSessions.values.lastOrNull()?.controller
     }
 
+    /** 可按值比较的预览快照；不持有控制器、完整元数据或封面。 */
+    data class PlayingTrackSnapshot(
+        val sessionToken: MediaSession.Token,
+        val packageName: String,
+        val mediaId: String?,
+        val title: String,
+        val artist: String?
+    )
+
+    /**
+     * 点击或收到媒体事件时重新读取，不使用上次的歌曲，也不要求会话曾发布歌词。
+     * [preferredPackage] 仅在正在播放的会话之间打破平局，其余按系统优先级选择。
+     * 未初始化、没有在播会话或所选曲目没有有效标题时均返回 null。
+     */
+    fun currentPlayingTrack(preferredPackage: String? = null): PlayingTrackSnapshot? {
+        val session = selectPlayingSession(
+            activeSessionOrder.asSequence().mapNotNull(activeSessions::get), preferredPackage,
+            packageName = { it.packageName }, playbackState = { it.controller.playbackState?.state }
+        ) ?: return null
+        val controller = session.controller
+        val metadata = controller.metadata ?: return null
+        val title = metadata.trackTitle() ?: return null
+        val token = controller.sessionToken
+        // 状态和元数据是不同的 Binder 读取，返回前排除期间已经暂停或销毁的会话。
+        if (activeSessions[token] !== session || controller.playbackState?.state != PlaybackState.STATE_PLAYING) {
+            return null
+        }
+        return PlayingTrackSnapshot(
+            sessionToken = token,
+            packageName = session.packageName,
+            mediaId = metadata.nonBlankText(MediaMetadata.METADATA_KEY_MEDIA_ID),
+            title = title,
+            artist = metadata.nonBlankText(MediaMetadata.METADATA_KEY_ARTIST)
+        )
+    }
+
     /**
      * 媒体控制器事件回调接口
      */
@@ -241,4 +282,20 @@ object SystemUIMediaUtils {
         /** 当该媒体会话被系统彻底关闭时触发 */
         fun onSessionDestroyed(controller: MediaController){}
     }
+}
+
+/** 输入按系统会话优先级排列。找到可用兜底后，只需再查询目标包的播放状态。 */
+internal inline fun <T : Any> selectPlayingSession(
+    sessions: Sequence<T>, preferredPackage: String?, packageName: (T) -> String,
+    playbackState: (T) -> Int?
+): T? {
+    var fallback: T? = null
+    for (session in sessions) {
+        val matches = preferredPackage.isNullOrBlank() || packageName(session) == preferredPackage
+        if (!matches && fallback != null) continue
+        if (playbackState(session) != PlaybackState.STATE_PLAYING) continue
+        if (matches) return session
+        fallback = session
+    }
+    return fallback
 }

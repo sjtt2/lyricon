@@ -376,6 +376,12 @@
     <string name="dialog_summary_ai_explain_custom_prompt">Leave empty to use the default prompt. A custom prompt fully replaces the default.</string>
     <string name="item_ai_explain_reset_prompt">Reset to default</string>
     <string name="option_gesture_toggle_clock">Toggle lyrics / clock</string>
+    <string name="item_clock_restore">Restore lyrics</string>
+    <string name="option_clock_restore_manual">Manually</string>
+    <string name="option_clock_restore_seconds">After %1$d s</string>
+    <string name="option_clock_restore_custom">Custom</string>
+    <string name="option_clock_restore_custom_seconds">Custom (%1$d s)</string>
+    <string name="hint_clock_restore_seconds">Seconds to show the clock (whole numbers %1$d–%2$d)</string>
 
     <!-- fork: per-script word motion factors (4 sliders) -->
 

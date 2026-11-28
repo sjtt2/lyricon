@@ -21,6 +21,7 @@ import io.github.proify.lyricon.lyric.model.extensions.TimingNavigator
 import io.github.proify.lyricon.lyric.model.interfaces.IRichLyricLine
 import io.github.proify.lyricon.lyric.view.line.LyricLineView
 import io.github.proify.lyricon.lyric.view.yoyo.AnimSpeed
+import io.github.proify.lyricon.lyric.view.yoyo.YoYoAnimation
 import io.github.proify.lyricon.lyric.view.yoyo.YoYoPresets
 import io.github.proify.lyricon.lyric.view.yoyo.animateUpdate
 import java.util.concurrent.CopyOnWriteArraySet
@@ -130,16 +131,17 @@ open class LyricPlayerView(
                 translation = value.lines().getOrNull(1),
             )
 
-            if (style.animation.enabled && preset != null) {
-                animateUpdate(preset) {
-                    textRecycleView.line = line
-                    updateViewsVisibility()
-                    textRecycleView.requestStartMarquee()
-                }
-            } else {
+            val applyLine = {
                 textRecycleView.line = line
                 updateViewsVisibility()
                 textRecycleView.requestStartMarquee()
+            }
+            if (isShown && old != null && style.animation.enabled && preset != null) {
+                animateUpdate(preset) { applyLine() }
+            } else {
+                // 没有可见旧行需要退出；隐藏期间不能依赖动画结束回调来更新歌词。
+                YoYoAnimation.cancelAnimation(this)
+                applyLine()
             }
 
             lyricCountChangeListeners.forEach { it.onLyricTextChanged(old?.text ?: "", value) }

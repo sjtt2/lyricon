@@ -11,7 +11,12 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Point
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.PlaybackState
 import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -45,6 +50,7 @@ import io.github.proify.lyricon.xposed.systemui.hook.StatusBarTouchHooker
 import io.github.proify.lyricon.xposed.systemui.lyric.LyricViewController.isPlaying
 import io.github.proify.lyricon.xposed.systemui.lyric.control.LyricControlPopup
 import io.github.proify.lyricon.xposed.systemui.util.OnColorChangeListener
+import io.github.proify.lyricon.xposed.systemui.util.SystemUIMediaUtils
 import io.github.proify.lyricon.xposed.systemui.util.ViewVisibilityController
 import java.io.File
 import java.util.Locale
@@ -86,13 +92,16 @@ class StatusBarViewController(
     private var lastStatusColorLogFingerprint: String? = null
 
     // --- 临时隐藏歌词（由 ACTION_TOGGLE_CLOCK 手势驱动）---
-    private var userShowClock = false
+    private var clockShownAt: Long? = null
+    private val userShowClock get() = clockShownAt != null
+    private var clockRestoreSeconds = LyricGesturePrefs.DEFAULT_CLOCK_RESTORE_SECONDS
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val restoreLyrics = Runnable { setUserShowClock(false) }
 
     // 歌词隐藏期间的恢复通道：歌词视图为 GONE 收不到触摸，
     // 需要另挂监听在状态栏上，观察时钟区域的点击来恢复。
     private var restoreTouchObserver: View.OnTouchListener? = null
     private var wrappedOriginalTouchListener: View.OnTouchListener? = null
-    private var restoreGestureDetector: GestureDetector? = null
     private var listenerInfoField: java.lang.reflect.Field? = null
     private var onTouchListenerField: java.lang.reflect.Field? = null
 
@@ -154,6 +163,7 @@ class StatusBarViewController(
         // 根窗口触摸拦截：ColorOS 流体云胶囊覆盖状态栏后会截走全部触摸事件，
         // 注册为拦截目标后由 StatusBarWindowView.dispatchTouchEvent 在顶层直接分发。
         StatusBarTouchHooker.registerTarget(this)
+        SystemUIMediaUtils.registerListener(previewMediaListener)
 
         StatusBarColorMonitor.bindStatusBar(statusBarView)
         colorMonitorView = getClockView()
@@ -165,7 +175,9 @@ class StatusBarViewController(
     }
 
     fun onDestroy() {
+        mainHandler.removeCallbacks(restoreLyrics)
         StatusBarTouchHooker.unregisterTarget(this)
+        SystemUIMediaUtils.unregisterListener(previewMediaListener)
         statusBarView.removeOnAttachStateChangeListener(statusBarAttachListener)
         statusBarView.viewTreeObserver.removeOnGlobalLayoutListener(onGlobalLayoutListener)
         lyricView.removeOnAttachStateChangeListener(lyricAttachListener)
@@ -174,6 +186,7 @@ class StatusBarViewController(
         lyricView.gestureListener = null
         uninstallRestoreObserver()
         lyricView.setOnClickListener(null)
+        lyricView.clearTrackPreview()
         LyricControlPopup.dismissIfOwnedBy(lyricView)
         StatusBarColorMonitor.removeListener(colorChangeListener)
         colorMonitorView?.let { StatusBarColorMonitor.unbindClockView(it) }
@@ -454,6 +467,9 @@ class StatusBarViewController(
 
     fun computeShouldApplyPlayingRules(): Boolean {
         if (userShowClock) return false
+        // 无词曲目的临时预览占据了歌词位置，此时按「正在播放」处理，
+        // 否则「播放时隐藏时钟」之类的规则不会生效，预览会和系统时钟叠在一起。
+        if (lyricView.isTrackPreviewVisible) return true
         return (isPlaying || lyricView.keepLyricsOnPause) && when {
             lyricView.isDisabledVisible -> !lyricView.isHideOnLockScreen()
             lyricView.isVisible -> true
@@ -514,10 +530,16 @@ class StatusBarViewController(
         }
         lyricView.gestureEnabled = gestureEnabledValue
         lyricView.hapticEnabled = LyricPrefs.gestureHapticEnabled
+        updateClockRestoreSeconds(LyricPrefs.clockRestoreSeconds)
         // 只有手势控制开启时才接收点击，面板由用户配置的 TAP 动作显式打开。
         // 关闭后既不识别手势，也不保留历史单击监听器。
         lyricView.setOnClickListener(null)
         lyricView.isClickable = gestureEnabledValue && lyricView.enabledGestures.isNotEmpty()
+        if (!StatusBarTouchHooker.isInstalled && (gestureEnabledValue || userShowClock)) {
+            ensureRestoreObserverInstalled()
+        } else {
+            uninstallRestoreObserver()
+        }
     }
 
     /**
@@ -593,6 +615,26 @@ class StatusBarViewController(
         return Point((event.rawX - location[0]).toInt(), (event.rawY - location[1]).toInt())
     }
 
+    override fun canTapClock(event: MotionEvent): Boolean {
+        if (!lyricView.isAttachedToWindow || lyricView.isVisible || !touchView.isShown) return false
+        if (!userShowClock && !gestureEnabledValue) return false
+        if (!isTouchInClockArea(event)) return false
+        // 只在命中时钟时读取媒体会话；没有正在播放的曲目就保留原生点击行为。
+        return userShowClock || (lyricView.canPreviewTrack && previewTrackOrNull() != null)
+    }
+
+    override fun onClockTap() {
+        if (userShowClock) {
+            lyricView.performTapHapticFeedback(touchView)
+            setUserShowClock(false)
+        }
+        if (!gestureEnabledValue || !lyricView.canPreviewTrack) return
+        val track = previewTrackOrNull() ?: return
+        previewedTrack = track
+        lyricView.showTrackPreview(track.title, track.artist)
+        applyVisibilityRulesNow()
+    }
+
     /**
      * 把拦截器修正过坐标的事件派发给歌词控件。
      *
@@ -632,27 +674,33 @@ class StatusBarViewController(
      * 由 [LyricGesturePrefs.ACTION_TOGGLE_CLOCK] 手势触发，只在本次播放内生效，
      * 停止播放时由 [lyricView].onPlayingChanged 复位。
      */
-    private fun setUserShowClock(show: Boolean) {
+    internal fun setUserShowClock(show: Boolean) {
         if (userShowClock == show) return
-        userShowClock = show
+        if (show && !StatusBarTouchHooker.isInstalled && !ensureRestoreObserverInstalled()) {
+            YLog.warning(TAG, "Hide lyric aborted: no restore channel available")
+            return
+        }
+        clockShownAt = if (show) SystemClock.uptimeMillis() else null
+        scheduleClockRestore()
         lyricView.userHideLyric = show
         applyVisibilityRulesNow()
-        if (show) {
-            // 歌词一旦隐藏就不再接收触摸，恢复只能靠状态栏上的观察者。
-            // 观察者装不上就没有恢复出口，此时放弃隐藏而不是把用户锁死。
-            if (!ensureRestoreObserverInstalled()) {
-                userShowClock = false
-                lyricView.userHideLyric = false
-                applyVisibilityRulesNow()
-                YLog.warning(TAG, "Hide lyric aborted: no restore channel available")
-                return
-            }
-        } else {
-            uninstallRestoreObserver()
-            // 恢复歌词时重刷翻译显示配置，避免副行残留为原文/空行
-            LyricViewController.refreshTranslationDisplay()
-        }
+        if (!show) LyricViewController.refreshTranslationDisplay()
         YLog.info(TAG, "Gesture clock toggle: showClock=$show")
+    }
+
+    internal fun updateClockRestoreSeconds(seconds: Int) {
+        val delay = seconds.takeIf { it in LyricGesturePrefs.CLOCK_RESTORE_SECONDS_RANGE }
+            ?: LyricGesturePrefs.DEFAULT_CLOCK_RESTORE_SECONDS
+        if (clockRestoreSeconds == delay) return
+        clockRestoreSeconds = delay
+        scheduleClockRestore()
+    }
+
+    private fun scheduleClockRestore() {
+        mainHandler.removeCallbacks(restoreLyrics)
+        val start = clockShownAt ?: return
+        // 从本次手动切到时钟起算，而不是从最近一次样式或偏好刷新起算。
+        if (clockRestoreSeconds > 0) mainHandler.postAtTime(restoreLyrics, start + clockRestoreSeconds * 1000L)
     }
 
     // --- 隐藏期间的恢复通道 ---
@@ -704,67 +752,56 @@ class StatusBarViewController(
     }
 
     private fun createRestoreObserver(): View.OnTouchListener {
-        val mainHandler = Handler(context.mainLooper)
-        restoreGestureDetector = GestureDetector(
-            context,
-            object : GestureDetector.SimpleOnGestureListener() {
-                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                    restoreLyric("tap")
-                    return false
-                }
-
-                override fun onDoubleTap(e: MotionEvent): Boolean {
-                    restoreLyric("double-tap")
-                    return false
-                }
-
-                override fun onLongPress(e: MotionEvent) {
-                    restoreLyric("long-press")
-                }
-            },
-            mainHandler
-        )
-        return View.OnTouchListener { view, event ->
-            // 先取本次转发目标：双击/长按会在本次派发内同步恢复歌词并卸载观察者，
-            // 那时 wrappedOriginalTouchListener 已被清空，系统监听会漏掉这个事件
-            val wrapped = wrappedOriginalTouchListener
-            if (userShowClock && isTouchInRestoreArea(event)) {
-                restoreGestureDetector?.onTouchEvent(event)
+        var tracking = false
+        val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                if (canTapClock(e)) onClockTap()
+                return true
             }
-            // 永不消费：交还给被包装的系统监听，没有则返回 false，
-            // 让状态栏自身的 onTouchEvent（下拉手势）照常执行
+        })
+        return View.OnTouchListener { view, event ->
+            val wrapped = wrappedOriginalTouchListener
+            if (!StatusBarTouchHooker.isInstalled) {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) tracking = canTapClock(event)
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) tracking = false
+                if (tracking) detector.onTouchEvent(event)
+                if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) tracking = false
+            }
             wrapped?.onTouch(view, event) ?: false
         }
     }
 
-    private fun restoreLyric(source: String) {
-        if (!userShowClock) return
-        YLog.info(TAG, "Restore lyric by $source on clock area")
-        setUserShowClock(false)
+    private fun previewTrackOrNull() = SystemUIMediaUtils.currentPlayingTrack(LyricViewController.activePackage)
+
+    private var previewedTrack: SystemUIMediaUtils.PlayingTrackSnapshot? = null
+    // 无词曲目的切歌和暂停不一定经过歌词源。只在预览仍可见时核对当前媒体会话。
+    private val previewMediaListener = object : SystemUIMediaUtils.MediaControllerCallback {
+        private fun invalidateIfChanged() {
+            if (lyricView.isTrackPreviewVisible && previewTrackOrNull() != previewedTrack) {
+                lyricView.clearTrackPreview()
+                previewedTrack = null
+            }
+        }
+        override fun onMediaChanged(controller: MediaController, metadata: MediaMetadata) = invalidateIfChanged()
+        override fun onMediaCleared(controller: MediaController) = invalidateIfChanged()
+        override fun onSessionDestroyed(controller: MediaController) = invalidateIfChanged()
+        override fun onPlaybackStateChanged(controller: MediaController, state: PlaybackState?) = invalidateIfChanged()
     }
 
     /**
-     * 恢复手势的有效区域：优先取时钟视图（隐藏歌词后它占据原歌词位置）。
-     * 时钟不可用时退回整条状态栏，保证任何情况下都有恢复出口。
+     * 时钟区域的命中区域：优先取时钟视图（隐藏歌词后它占据原歌词位置），
+     * 时钟不可用时退回歌词视图最后布局的位置，保证始终有恢复出口。
      */
-    private fun isTouchInRestoreArea(event: MotionEvent): Boolean {
-        val clock = getClockView()
-        if (clock != null && clock.isShown && clock.width > 0) {
-            return isTouchInside(clock, event)
-        }
-        return true
-    }
-
-    private fun isTouchInside(view: View, event: MotionEvent): Boolean {
-        val width = view.width
-        val height = view.height
-        if (width <= 0 || height <= 0) return false
-
+    private fun isTouchInClockArea(event: MotionEvent): Boolean {
+        val clock = colorMonitorView?.takeIf { it.isShown } ?: ClockViewFinder.find(touchView)
+        val target = clock?.takeIf { it.isShown && it.width > 0 && it.height > 0 }
+            ?: lyricView.takeIf { userShowClock && it.width > 0 && it.height > 0 } ?: return false
         val location = IntArray(2)
-        view.getLocationOnScreen(location)
-        val left = location[0].toFloat()
-        val top = location[1].toFloat()
-        return event.rawX in left..(left + width) && event.rawY in top..(top + height)
+        target.getLocationOnScreen(location)
+        val x = event.rawX - location[0]
+        val y = event.rawY - location[1]
+        return x >= 0 && x < target.width && y >= 0 && y < target.height
     }
 
     fun highlightView(idName: String?) {

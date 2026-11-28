@@ -3,6 +3,7 @@ package io.github.proify.lyricon.app.gesture
 import android.app.Application
 import android.os.Looper
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.View
@@ -66,11 +67,12 @@ class StatusBarLyricGestureTest {
     }
 
     @Test fun `tap remains available when both swipes have no action`() {
-        val view = view(GestureType.TAP, GestureType.LONG_PRESS)
+        val view = view(GestureType.TAP, GestureType.LONG_PRESS).apply { hapticEnabled = true }
         val down = SystemClock.uptimeMillis()
         touch(view, MotionEvent.ACTION_DOWN, down, 200f)
         touch(view, MotionEvent.ACTION_UP, down, 200f, down + 100)
         assertEquals(listOf(GestureType.TAP), received)
+        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, shadowOf(view).lastHapticFeedbackPerformed())
     }
 
     @Test fun `long press remains available when both swipes have no action`() {

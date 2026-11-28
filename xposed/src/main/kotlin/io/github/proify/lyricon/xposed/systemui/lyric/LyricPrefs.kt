@@ -256,6 +256,12 @@ object LyricPrefs {
             LyricGesturePrefs.DEFAULT_SEEK_BAR_STYLE
         )
 
+    val clockRestoreSeconds: Int
+        get() = baseStylePrefs.getInt(
+            LyricGesturePrefs.KEY_CLOCK_RESTORE_SECONDS,
+            LyricGesturePrefs.DEFAULT_CLOCK_RESTORE_SECONDS
+        )
+
     /** 是否启用震动反馈(手势识别时震动) */
     val gestureHapticEnabled: Boolean
         get() = baseStylePrefs.getBoolean(
