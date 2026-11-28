@@ -147,7 +147,8 @@ class StatusBarLyric(
 
     private var gestureDownX: Float = 0f
     private var gestureDownY: Float = 0f
-    private var gestureLongPressFired: Boolean = false
+    var gestureLongPressFired: Boolean = false
+        private set
 
     private val gestureDetector = GestureDetector(
         context,

@@ -563,6 +563,9 @@ class StatusBarViewController(
     override val swipeRightEnabled: Boolean
         get() = lyricView.canHandleGesture(StatusBarLyric.GestureType.SWIPE_RIGHT)
 
+    override val longPressHandled: Boolean
+        get() = lyricView.gestureLongPressFired
+
     /**
      * 命中测试：仅在歌词真正可见时参与接管。
      *
@@ -587,7 +590,7 @@ class StatusBarViewController(
             return null
         }
 
-        return Point(event.rawX.toInt(), event.rawY.toInt())
+        return Point((event.rawX - location[0]).toInt(), (event.rawY - location[1]).toInt())
     }
 
     /**
