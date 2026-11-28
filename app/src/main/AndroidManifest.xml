@@ -14,6 +14,20 @@
 
     <queries>
         <package android:name="com.oplus.systemui.plugins" />
+        <!-- Lyrics APKs only: providers[].applicationId in the upstream v5 release matrix. -->
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.apple" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.cone" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.kugou" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.kuwo" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.lx" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.netease" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.poweramp" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.qishui" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.qq" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.readify" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.salt" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.spotify" />
+        <package android:name="io.github.andrealtb.coloroslyrics.provider.universal" />
     </queries>
 
     <application
@@ -72,6 +86,11 @@
         <activity
             android:name=".activity.lyric.provider.LyricProviderActivity"
             android:label="@string/activity_lyric_provider_services" />
+
+        <activity
+            android:name=".activity.lyric.provider.BridgeProvidersActivity"
+            android:exported="false"
+            android:label="@string/bridge_providers_title" />
 
         <activity
             android:name=".activity.lyric.AiLaboratoryActivity"

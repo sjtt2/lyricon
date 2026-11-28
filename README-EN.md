@@ -76,7 +76,7 @@ This repository is a **personal enhanced fork** of [Lyricon](https://github.com/
 1. **Install the app** from [Releases](https://github.com/kifranei/lyricon/releases).
 2. **Activate the module** in LSPosed, enable the **System UI (`com.android.systemui`)** scope; on Xiaomi, also enable **`miui.systemui.plugin`** for super-island integration.
 3. **Restart** System UI to inject the hooks.
-4. **Install a plugin** for your player from [LyricProvider](https://github.com/tomakino/LyricProvider).
+4. **Choose a lyric source**: install a [LyricProvider](https://github.com/tomakino/LyricProvider) plugin, or [reuse a ColorOS Live Lyrics Bridge provider](docs/en/app/providers.md#reuse-a-coloros-bridge-provider). You only need one source per player.
 5. **Tune** the anchor, width and visual style in the app. To avoid overlapping the clock, `clock` is hidden by default while lyrics show; set its view rule to "Default" to keep it visible.
 6. **Test** by playing music and checking the status bar.
 

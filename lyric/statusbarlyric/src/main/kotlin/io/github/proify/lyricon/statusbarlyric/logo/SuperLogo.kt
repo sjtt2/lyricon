@@ -55,14 +55,7 @@ class SuperLogo(context: Context) : View(context) {
         private set
 
     var providerLogo: ProviderLogo? = null
-        set(value) {
-            if (field !== value) {
-                field = value
-                // 提供者变更时，若当前策略为 ProviderStrategy，需通知其重置缓存
-                (strategy as? ProviderStrategy)?.invalidateCache()
-                reassessStrategy()
-            }
-        }
+        private set
 
     var currentStatusColor: StatusColor = StatusColor()
     var lyricStyle: LyricStyle? = null
@@ -186,6 +179,11 @@ class SuperLogo(context: Context) : View(context) {
     }
 
     var coverFile: File? = null
+        set(value) {
+            // 播放器会把下一首封面写到同一路径，由封面策略按文件内容去重。
+            field = value
+            (strategy as? CoverStrategy)?.updateContent()
+        }
 
     var isOplusCapsuleShowing: Boolean = false
         set(value) {
@@ -194,6 +192,16 @@ class SuperLogo(context: Context) : View(context) {
         }
 
     var activePackage: String? = null
+        private set
+
+    /** 包名和提供者图标一起更新，避免策略使用上一个来源的身份重画。 */
+    fun setSource(packageName: String?, logo: ProviderLogo?) {
+        if (activePackage == packageName && providerLogo === logo) return
+        if (providerLogo !== logo) (strategy as? ProviderStrategy)?.invalidateCache()
+        activePackage = packageName
+        providerLogo = logo
+        reassessStrategy()
+    }
 
     init {
         this.tag = VIEW_TAG

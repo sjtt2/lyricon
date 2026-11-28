@@ -34,6 +34,8 @@ import io.github.proify.lyricon.app.activity.AboutActivity
 import io.github.proify.lyricon.app.activity.MainActivity
 import io.github.proify.lyricon.app.activity.lyric.AiLaboratoryActivity
 import io.github.proify.lyricon.app.compose.OpaqueDropdownPopupTheme
+import io.github.proify.lyricon.app.bridge.AppBridge.LyricStylePrefs
+import io.github.proify.lyricon.app.util.LyricPrefs
 import io.github.proify.lyricon.app.compose.AppToolBarListContainer
 import io.github.proify.lyricon.app.compose.IconActions
 import io.github.proify.lyricon.app.compose.BarStylePrefs
@@ -127,6 +129,7 @@ fun SettingsPage(bottomBar: @Composable () -> Unit = {}) {
             SettingsSectionCard(topPadding = 16.dp) {
                 DesktopIconSetting()
                 CoreServiceSetting()
+                MediaSessionLyricsSetting()
             }
         }
 
@@ -224,6 +227,20 @@ private fun CoreServiceSetting() {
         onCheckedChange = {
             enable = it
         }
+    )
+}
+
+@Composable
+internal fun MediaSessionLyricsSetting() {
+    var enabled by rememberBooleanPreference(
+        LyricPrefs.basicStylePrefs, LyricStylePrefs.KEY_MEDIA_SESSION_LYRICS, false
+    )
+    SwitchPreference(
+        checked = enabled,
+        startAction = { IconActions(painterResource(R.drawable.ic_music_note)) },
+        title = stringResource(R.string.media_session_lyrics),
+        summary = stringResource(R.string.media_session_lyrics_summary),
+        onCheckedChange = { enabled = it }
     )
 }
 

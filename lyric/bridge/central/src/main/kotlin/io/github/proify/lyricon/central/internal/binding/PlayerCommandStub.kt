@@ -9,6 +9,8 @@ package io.github.proify.lyricon.central.internal.binding
 import android.media.session.PlaybackState
 import android.os.SharedMemory
 import android.util.Log
+import io.github.proify.lyricon.central.LocalLyricPlayer.ActiveLyrics
+import io.github.proify.lyricon.central.internal.player.ActivePlayerHub
 import io.github.proify.lyricon.central.internal.player.PlaybackStateTracker
 import io.github.proify.lyricon.central.internal.player.PlayerSession
 import io.github.proify.lyricon.central.internal.player.PlayerListener
@@ -42,7 +44,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class PlayerCommandStub(
     info: ProviderInfo,
-    private val playerEvents: PlayerListener
+    private val playerEvents: ActivePlayerHub
 ) : IRemotePlayer.Stub(), ScreenStateMonitor.ScreenStateListener {
 
     private val session = PlayerSession(info)
@@ -76,6 +78,7 @@ internal class PlayerCommandStub(
     /** 关闭命令桩：停止轮询、释放共享内存与协程作用域。 */
     fun close() {
         if (!closed.compareAndSet(false, true)) return
+        playerEvents.notifySessionInvalid(session)
         ScreenStateMonitor.removeListener(this)
         stopPositionUpdate()
 
@@ -207,9 +210,14 @@ internal class PlayerCommandStub(
             }.getOrNull()
         }
 
-        val normalized = song?.normalize()
-        session.song = normalized
-        playerEvents.safeNotify { onSongChanged(session, normalized) }
+        publishSong(song?.normalize())
+    }
+
+    /** Publish normalized content; only the in-process source supplies a lyric summary. */
+    fun publishSong(song: Song?, localLyrics: ActiveLyrics? = null) {
+        if (closed.get()) return
+        session.publishedSong = song?.let { PlayerSession.PublishedSong(it, localLyrics) }
+        playerEvents.safeNotify { onSongChanged(session, song) }
     }
 
     private fun startPositionUpdate() {
@@ -225,6 +233,7 @@ internal class PlayerCommandStub(
 
     /** 轮询回调：写入会话并广播位置变化。 */
     private fun publishPosition(position: Long) {
+        if (closed.get()) return
         session.position = position
         playerEvents.safeNotify { onPositionChanged(session, position) }
     }

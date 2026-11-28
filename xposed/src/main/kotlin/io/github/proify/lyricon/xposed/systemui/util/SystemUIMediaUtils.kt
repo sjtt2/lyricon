@@ -50,6 +50,10 @@ object SystemUIMediaUtils {
     /** 系统媒体会话管理器引用 */
     private var mediaSessionManager: MediaSessionManager? = null
 
+    /** True only after the system accepted the listener and returned the initial session list. */
+    var isMonitoring = false
+        private set
+
     /** 确保回调在主线程分发的 Handler 实例 */
     private val mainHandler: Handler = Handler(Looper.getMainLooper())
 
@@ -77,9 +81,10 @@ object SystemUIMediaUtils {
         try {
             manager?.let {
                 // 注册系统活跃会话变更回调
-                it.addOnActiveSessionsChangedListener(sessionListener, null)
+                it.addOnActiveSessionsChangedListener(sessionListener, null, mainHandler)
                 // 执行初次全量会话同步
                 updateCallbackRegistrations(it.getActiveSessions(null))
+                isMonitoring = true
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize SystemUIMediaHooker", e)
@@ -100,8 +105,9 @@ object SystemUIMediaUtils {
         while (iterator.hasNext()) {
             val entry = iterator.next()
             if (!newTokens.contains(entry.key)) {
-                entry.value.release()
                 iterator.remove()
+                entry.value.release()
+                listeners.forEach { it.onSessionDestroyed(entry.value.controller) }
             }
         }
 
@@ -125,11 +131,9 @@ object SystemUIMediaUtils {
     private fun dispatchInitialState(controller: MediaController) {
         val metadata: MediaMetadata? = controller.metadata
         val state: PlaybackState? = controller.playbackState
-        mainHandler.post {
-            listeners.forEach { listener: MediaControllerCallback ->
-                metadata?.let { listener.onMediaChanged(controller, it) }
-                state?.let { listener.onPlaybackStateChanged(controller, it) }
-            }
+        listeners.forEach { listener ->
+            metadata?.let { listener.onMediaChanged(controller, it) }
+            listener.onPlaybackStateChanged(controller, state)
         }
     }
 
@@ -149,25 +153,20 @@ object SystemUIMediaUtils {
          */
         private val callback: MediaController.Callback = object : MediaController.Callback() {
             override fun onMetadataChanged(metadata: MediaMetadata?) {
-                metadata?.let { m: MediaMetadata ->
-                    mainHandler.post {
-                        listeners.forEach { it.onMediaChanged(controller, m) }
-                    }
+                if (activeSessions[controller.sessionToken] !== this@ControllerWrapper) return
+                listeners.forEach {
+                    if (metadata == null) it.onMediaCleared(controller) else it.onMediaChanged(controller, metadata)
                 }
             }
 
             override fun onPlaybackStateChanged(state: PlaybackState?) {
-                state?.let { s: PlaybackState ->
-                    mainHandler.post {
-                        listeners.forEach { it.onPlaybackStateChanged(controller, s) }
-                    }
-                }
+                if (activeSessions[controller.sessionToken] !== this@ControllerWrapper) return
+                listeners.forEach { it.onPlaybackStateChanged(controller, state) }
             }
 
             override fun onSessionDestroyed() {
-                mainHandler.post {
-                    // 会话销毁时从容器中移除并解绑
-                    activeSessions.remove(controller.sessionToken)?.release()
+                if (activeSessions.remove(controller.sessionToken, this@ControllerWrapper)) {
+                    release()
                     listeners.forEach { it.onSessionDestroyed(controller) }
                 }
             }
@@ -233,8 +232,11 @@ object SystemUIMediaUtils {
         /** 当歌曲信息（标题、艺人、封面等）更新时触发 */
         fun onMediaChanged(controller: MediaController, metadata: MediaMetadata)
 
-        /** 当播放状态（播放/暂停/进度）变更时触发，默认空实现 */
-        fun onPlaybackStateChanged(controller: MediaController, state: PlaybackState) {}
+        /** The session is still alive but its metadata (including any lyrics) was cleared. */
+        fun onMediaCleared(controller: MediaController) {}
+
+        /** 当播放状态（播放/暂停/进度）变更或被清除时触发，默认空实现 */
+        fun onPlaybackStateChanged(controller: MediaController, state: PlaybackState?) {}
 
         /** 当该媒体会话被系统彻底关闭时触发 */
         fun onSessionDestroyed(controller: MediaController){}

@@ -76,7 +76,7 @@
 1. **下载主体应用**：从 [Releases](https://github.com/kifranei/lyricon/releases) 下载并安装词幕主体。
 2. **激活模块**：在 LSPosed 中启用"词幕 · Fork"模块，勾选 **系统界面 (`com.android.systemui`)** 作用域；小米设备如需超级岛联动，请一并勾选 **`miui.systemui.plugin`**。
 3. **重启生效**：重启系统界面完成 Hook 注入。
-4. **安装插件**：根据播放器在 [LyricProvider](https://github.com/tomakino/LyricProvider) 下载对应插件。
+4. **选择歌词源**：安装播放器对应的 [LyricProvider](https://github.com/tomakino/LyricProvider)，或[复用 ColorOS Live Lyrics Bridge 的 provider](docs/zh-cn/app/providers.md#复用-coloros-bridge-歌词源)。同一播放器只需一套。
 5. **参数调节**：进入词幕，按屏幕情况调整位置锚点、宽度与视觉样式。为避免歌词与时间重叠，`clock` 默认在歌词显示时隐藏；若需同时显示，请把它的视图规则设为"默认"。
 6. **运行测试**：播放音乐，检查状态栏显示。
 

@@ -6,6 +6,7 @@
 
 package io.github.proify.lyricon.central.internal.player
 
+import io.github.proify.lyricon.central.LocalLyricPlayer.ActiveLyrics
 import io.github.proify.lyricon.lyric.model.Song
 import io.github.proify.lyricon.provider.ProviderInfo
 
@@ -19,9 +20,15 @@ import io.github.proify.lyricon.provider.ProviderInfo
  */
 internal data class PlayerSession(val providerInfo: ProviderInfo) {
 
+    // One publication keeps the selected song and its in-process provenance/flags together.
+    class PublishedSong(val song: Song, val localLyrics: ActiveLyrics?)
+
+    /** Guarded by the hub lock; ignore callbacks still in flight when this session closed. */
+    var released = false
+
     /** 最近设置的歌曲；设置时 [lyricType] 切换为 SONG。 */
     @Volatile
-    var song: Song? = null
+    var publishedSong: PublishedSong? = null
         set(value) {
             field = value
             lyricType = LyricType.SONG

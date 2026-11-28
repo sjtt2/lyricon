@@ -7,13 +7,13 @@
 package io.github.proify.lyricon.central.internal.player
 
 import android.util.Log
+import io.github.proify.lyricon.central.LocalLyricPlayer.ActiveLyrics
 import io.github.proify.lyricon.central.internal.CentralConstants
 import io.github.proify.lyricon.central.internal.player.PlayerSession.LyricType.NONE
 import io.github.proify.lyricon.central.internal.player.PlayerSession.LyricType.SONG
 import io.github.proify.lyricon.central.internal.player.PlayerSession.LyricType.TEXT
 import io.github.proify.lyricon.central.provider.player.ActivePlayerListener
 import io.github.proify.lyricon.lyric.model.Song
-import io.github.proify.lyricon.provider.ProviderInfo
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
@@ -32,7 +32,9 @@ internal class ActivePlayerHub : PlayerListener {
     private val listeners = CopyOnWriteArraySet<ActivePlayerListener>()
     private val selector = ActivePlayerSelector()
 
-    private val activeInfo: ProviderInfo? get() = selector.activeSession?.providerInfo
+    fun activeLocalLyrics(): ActiveLyrics? = lock.read {
+        selector.activeSession?.takeIf { it.lyricType == SONG }?.publishedSong?.localLyrics
+    }
 
     /**
      * 添加监听器；若已存在活跃播放器，立即同步一份完整状态快照。
@@ -64,11 +66,12 @@ internal class ActivePlayerHub : PlayerListener {
     /**
      * 活跃提供端失效（断开/注销）：若其正是当前活跃者则释放并广播清空状态。
      *
-     * @param provider 失效提供端信息。
+     * @param session 失效的会话实例；相同注册信息不代表相同会话。
      */
-    fun notifyProviderInvalid(provider: ProviderInfo) {
+    fun notifySessionInvalid(session: PlayerSession) {
         val shouldNotify = lock.write {
-            selector.release(provider)
+            session.released = true
+            selector.activeSession === session && selector.release(session.providerInfo)
         }
 
         if (shouldNotify) {
@@ -162,6 +165,7 @@ internal class ActivePlayerHub : PlayerListener {
         crossinline notifier: (ActivePlayerListener) -> Unit
     ) {
         val decision = lock.write {
+            if (session.released) return
             selector.decide(session, allowDuplicateIfSwitching)
         }
 
@@ -191,7 +195,7 @@ internal class ActivePlayerHub : PlayerListener {
     private fun PlayerSession.snapshot(isPlaying: Boolean) = ActivePlayerReport(
         providerInfo = providerInfo,
         isPlaying = isPlaying,
-        song = song,
+        song = publishedSong?.song,
         text = text,
         lyricType = lyricType,
         isDisplayTranslation = isDisplayTranslation,

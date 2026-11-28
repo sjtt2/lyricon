@@ -7,6 +7,7 @@
 package io.github.proify.lyricon.central.internal.binding
 
 import io.github.proify.lyricon.central.CentralRuntime
+import io.github.proify.lyricon.central.internal.player.ActivePlayerHub
 import io.github.proify.lyricon.central.internal.provider.ProviderConnection
 import io.github.proify.lyricon.provider.IRemoteService
 
@@ -18,12 +19,13 @@ import io.github.proify.lyricon.provider.IRemoteService
  * @property connection 所属提供端连接。
  */
 internal class RemoteServiceStub(
-    private var connection: ProviderConnection? = null
+    private var connection: ProviderConnection?,
+    activePlayers: ActivePlayerHub,
 ) : IRemoteService.Stub() {
 
     /** 提供端的播放命令桩。 */
     private var player: PlayerCommandStub? = connection?.let {
-        PlayerCommandStub(it.providerInfo, CentralRuntime.activePlayers)
+        PlayerCommandStub(it.providerInfo, activePlayers)
     }
 
     override fun getPlayer(): PlayerCommandStub? = player

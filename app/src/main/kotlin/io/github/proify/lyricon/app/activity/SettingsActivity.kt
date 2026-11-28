@@ -37,6 +37,7 @@ import io.github.proify.lyricon.app.compose.preference.rememberBooleanPreference
 import io.github.proify.lyricon.app.event.SettingChangedEvent
 import io.github.proify.lyricon.app.util.AppLangUtils
 import io.github.proify.lyricon.app.util.AppThemeUtils
+import io.github.proify.lyricon.app.ui.tabs.MediaSessionLyricsSetting
 import io.github.proify.lyricon.app.util.EventBus
 import io.github.proify.lyricon.app.util.resolveLanguageName
 import kotlinx.coroutines.CoroutineScope
@@ -134,6 +135,7 @@ class SettingsActivity : BaseActivity() {
                 SettingsSectionCard(topPadding = 16.dp) {
                     DesktopIconSetting()
                     CoreServiceSetting()
+                    MediaSessionLyricsSetting()
                 }
             }
             item("backup") {

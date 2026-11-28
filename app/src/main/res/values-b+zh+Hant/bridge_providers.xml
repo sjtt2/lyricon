@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bridge_providers_title">Bridge 歌詞提供者</string>
+    <string name="bridge_providers_scope">這裡只列出目前使用者可見、套件名稱與 ColorOS Live Lyrics 發行清單相符的歌詞提供者。已安裝不代表模組已啟用，也不代表播放器正在提供歌詞。</string>
+    <string name="bridge_providers_empty">找不到已知的歌詞提供者。單獨安裝 Bridge 主程式、封面提供者或播放器不會出現在這裡。</string>
+    <string name="bridge_providers_permission">系統限制了應用程式資訊的讀取，清單可能不完整。可到系統設定檢查詞幕的「讀取應用程式清單」權限，返回此頁會自動重新整理。</string>
+    <string name="bridge_providers_read_failed">無法讀取部分應用程式資訊，暫時無法確認完整的安裝清單。</string>
+    <string name="bridge_providers_retry">重新讀取</string>
+    <string name="bridge_providers_version">版本：%1$s</string>
+</resources>

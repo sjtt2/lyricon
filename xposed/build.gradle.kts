@@ -46,6 +46,11 @@ configure<LibraryExtension> {
     testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
+// Robolectric's SharedMemory.close() uses the JDK's FileDescriptor accessor (test JVM only).
+tasks.withType<Test>().configureEach {
+    jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+}
+
 dependencies {
     implementation(project(":bridge"))
     implementation(project(":common"))

@@ -8,6 +8,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.proify.lyricon.app.activity.lyric.provider.LyricProviderViewModel
+import io.github.proify.lyricon.app.activity.lyric.provider.bridgeSourceEnabled
 import io.github.proify.lyricon.app.util.LyricPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -218,11 +219,12 @@ fun rememberHomeShortcutCounts(): HomeShortcutCounts {
             (LyricPrefs.getConfiguredPackageNames() + LyricPrefs.DEFAULT_PACKAGE_NAME).size
         }
     }
+    val builtInCount = if (bridgeSourceEnabled()) 1 else 0
     val providerCount = if (providerModel.noQueryPermission ||
         (providerModel.showLoading && providers.isEmpty())) {
         "—"
     } else {
-        providers.sumOf { it.items.size }.toString()
+        (providers.sumOf { it.items.size } + builtInCount).toString()
     }
     return HomeShortcutCounts(providerCount, styleCount?.toString() ?: "—")
 }

@@ -8,6 +8,20 @@
 
 - [LyricProvider Releases](https://github.com/proify/LyricProvider/releases)
 
+## 复用 ColorOS Bridge 歌词源
+
+新版 [ColorOS Live Lyrics Bridge](https://github.com/Andrea-lyz/ColorOS-Live-Lyrics-Bridge) 的 [provider](https://github.com/Andrea-lyz/ColorOS-Live-Lyrics-Providers) 将歌词写入播放器自己的媒体会话。词幕可以和 Bridge 同时读取它，不依赖 Bridge 主体转发，也不需要通知使用权。
+
+1. 保留已适配该播放器的 Bridge provider，按其说明配置作用域。如果给同一播放器启用了旧词幕插件，取消旧插件对该播放器的作用域，重启播放器；其他播放器的插件不用动。
+2. 在 **词幕 → 设置** 打开 **兼容 ColorOS Bridge 歌词源**，保持内置核心服务启用，重启系统界面。该开关默认关闭，关闭后同样需要重启系统界面。
+3. 播放一首有词的歌，拖动进度条，再切到一首无词歌曲：歌词应跟着进度走，切歌不应残留上一首。
+
+开启后，进入 **提供者 → 内置歌词源 → ColorOS Bridge 歌词源**。卡片显示的是词幕的实际状态：**重启系统界面后生效** 表示设置还没生效；**等待歌词** 表示已在监听，但当前未选中带词的 Bridge 会话；**使用中** 表示正在使用该源。完整模式还会显示播放器和本曲实际具备的逐行、逐字或翻译信息。
+
+**点卡片可查看本机已安装的 Bridge 歌词插件**，不用先播放音乐。清单按上游已知包名查询：第三方改包或新增插件可能不在列表中，但只要发布兼容的媒体会话歌词，词幕仍可读取。列表不是 LSPosed 启用或作用域清单；装了插件仍显示「等待歌词」时，先检查播放器作用域，再播放一首有词的歌。
+
+本适配读取 [媒体会话 `lyricInfo` 协议](https://github.com/Andrea-lyz/ColorOS-Live-Lyrics-Bridge/blob/2a578c4/docs/PLAYER_INTEGRATION.zh-CN.md)。逐行、逐字和翻译取决于来源实际提供的数据；不生成逐字时间，不解析 TTML，也不把 Readify 的句子窗口当作歌曲时间轴。仅安装 Bridge 主体、播放器却没有发布歌词时，词幕仍然拿不到歌词。
+
 ## 查看可用服务
 
 进入词幕首页，打开 **歌词提供服务** 页面。页面会按类别显示已安装且可识别的服务。
@@ -55,7 +69,7 @@
 1. 插件 APK 是否已安装成功。
 2. 插件是否支持当前播放器版本。
 3. 当前播放器是否正在播放有歌词的歌曲。
-4. 词幕是否能在歌词提供服务页面看到该服务。
+4. 原生插件是否出现在歌词提供服务页面；使用 Bridge 歌词源时，改查兼容开关和播放器作用域。
 5. 安装或更新插件后，是否重新打开播放器。
 
 ## 没有可用服务

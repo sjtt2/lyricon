@@ -91,6 +91,7 @@ class LyricProviderActivity : BaseActivity() {
     private fun LyricProviderContent() {
         val groupedModules by viewModel.groupedModules.collectAsState()
         val otherLabel = stringResource(R.string.other)
+        val showBridge = bridgeSourceEnabled()
 
         ProviderPermissionEffect(viewModel, otherLabel)
 
@@ -101,6 +102,13 @@ class LyricProviderActivity : BaseActivity() {
             showEmpty = false,
             actions = { DisplayOptionsAction() }
         ) {
+            if (showBridge) {
+                item(key = "source_coloros_bridge") {
+                    BridgeSourceCard(viewModel.listStyle == ViewMode.FULL, viewModel.noQueryPermission)
+                }
+                if (groupedModules.isEmpty()) return@AppToolBarListContainer
+            }
+
             // 状态 1: 加载中 (受延迟策略保护，不会瞬间闪现)
             if (viewModel.showLoading && groupedModules.isEmpty()) {
                 item(key = "state_loading") {

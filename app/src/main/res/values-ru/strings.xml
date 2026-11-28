@@ -296,6 +296,18 @@
     <string name="item_package_style_manager">Стили приложений</string>
     <string name="item_summary_package_style_manager">Управление стилем по умолчанию или назначение отдельных стилей для приложений.</string>
     <string name="no_query_app_permission">Разрешение на чтение установленных приложений не предоставлено.</string>
+    <string name="bridge_source_section">Встроенные источники текстов</string>
+    <string name="bridge_source_title">Тексты из ColorOS Bridge</string>
+    <string name="bridge_source_checking">Проверка состояния…</string>
+    <string name="bridge_source_unavailable">Состояние неизвестно. Проверьте модуль Lyricon и перезапустите System UI.</string>
+    <string name="bridge_source_restart">Перезапустите System UI, чтобы применить изменения</string>
+    <string name="bridge_source_core_disabled">Включите встроенную основную службу и перезапустите System UI</string>
+    <string name="bridge_source_waiting">Ожидание текста</string>
+    <string name="bridge_source_active">Используется</string>
+    <string name="bridge_source_line_timed">Построчная синхронизация</string>
+    <string name="bridge_source_player">Текущий плеер: %1$s</string>
+    <string name="media_session_lyrics">Тексты песен из ColorOS Bridge</string>
+    <string name="media_session_lyrics_summary">Читать текст из медиасеанса плеера без второго плагина. Требуется встроенная основная служба. После изменения перезапустите System UI.</string>
     <string name="item_core_service_disable">Отключить основную службу</string>
     <string name="item_core_service_disable_summary">Отключает встроенную базовую службу Lyricon. Требует перезапуска System UI.</string>
     <!-- About page (Halcyon-style) -->

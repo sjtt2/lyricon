@@ -25,6 +25,7 @@ object AppBridge {
 
         const val KEY_ENABLED_PACKAGES: String = "enables"
         const val KEY_CONFIGURED_PACKAGES: String = "configured"
+        const val KEY_MEDIA_SESSION_LYRICS = "media_session_lyric_info"
 
         fun getPackageStylePrefName(packageName: String): String {
             val prefix = LYRIC_STYLE_PREF_NAME_PREIFY + "app_"

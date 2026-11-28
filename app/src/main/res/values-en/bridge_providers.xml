@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bridge_providers_title">Bridge lyrics providers</string>
+    <string name="bridge_providers_scope">This list shows apps visible to the current user whose package names match the ColorOS Live Lyrics release list. Installation does not mean a module is enabled or a player is providing lyrics.</string>
+    <string name="bridge_providers_empty">No known lyrics providers found. The Bridge app, artwork providers and music players are not listed here.</string>
+    <string name="bridge_providers_permission">The system restricts access to app information, so this list may be incomplete. Check the installed-apps permission for Lyricon in system settings. The list refreshes when you return.</string>
+    <string name="bridge_providers_read_failed">Some app information could not be read. The installed list may be incomplete.</string>
+    <string name="bridge_providers_retry">Try again</string>
+    <string name="bridge_providers_version">Version: %1$s</string>
+</resources>

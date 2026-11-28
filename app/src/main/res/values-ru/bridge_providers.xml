@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bridge_providers_title">Поставщики текстов Bridge</string>
+    <string name="bridge_providers_scope">Здесь показаны приложения, видимые текущему пользователю, чьи имена пакетов входят в список выпусков ColorOS Live Lyrics. Установка не означает, что модуль включён или плеер передаёт текст песни.</string>
+    <string name="bridge_providers_empty">Известные поставщики текстов не найдены. Сам Bridge, поставщики обложек и музыкальные плееры здесь не отображаются.</string>
+    <string name="bridge_providers_permission">Система ограничивает доступ к сведениям о приложениях. Список может быть неполным. Проверьте в системных настройках разрешение Lyricon на просмотр установленных приложений. При возврате список обновится.</string>
+    <string name="bridge_providers_read_failed">Не удалось прочитать сведения о некоторых приложениях. Список может быть неполным.</string>
+    <string name="bridge_providers_retry">Повторить</string>
+    <string name="bridge_providers_version">Версия: %1$s</string>
+</resources>

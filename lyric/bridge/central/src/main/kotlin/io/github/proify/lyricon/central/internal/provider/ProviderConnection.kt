@@ -27,12 +27,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class ProviderConnection(
     binder: IProviderBinder,
     val providerInfo: ProviderInfo,
-    private val activePlayers: ActivePlayerHub,
+    activePlayers: ActivePlayerHub,
 ) : RemoteConnection<ProviderInfo> {
 
     override val key: ProviderInfo get() = providerInfo
 
-    val service = RemoteServiceStub(this)
+    val service = RemoteServiceStub(this, activePlayers)
 
     /** 当前有效的注册 Binder；死亡回调据此判断失效是否仍然成立。 */
     @Volatile
@@ -96,7 +96,6 @@ internal class ProviderConnection(
             binder = null
         }
         service.close()
-        activePlayers.notifyProviderInvalid(providerInfo)
     }
 
     override fun toString() = "ProviderConnection{$providerInfo}"

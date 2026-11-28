@@ -14,8 +14,11 @@ import androidx.core.view.doOnAttach
 import io.github.proify.android.extensions.deflate
 import io.github.proify.android.extensions.json
 import io.github.proify.android.extensions.safeEncode
+import io.github.proify.lyricon.app.bridge.AppBridge
 import io.github.proify.lyricon.app.bridge.AppBridgeConstants
+import io.github.proify.lyricon.app.bridge.BridgeSourceStatus
 import io.github.proify.lyricon.app.bridge.LyriconBridge
+import io.github.proify.lyricon.central.LocalLyricPlayer
 import io.github.proify.lyricon.central.BridgeCentral
 import io.github.proify.lyricon.common.util.ScreenStateMonitor
 import io.github.proify.lyricon.common.util.ViewHierarchyParser
@@ -36,6 +39,7 @@ import io.github.proify.lyricon.xposed.systemui.hook.StatusBarViewResolver
 import io.github.proify.lyricon.xposed.systemui.hook.ViewVisibilityTracker
 import io.github.proify.lyricon.xposed.systemui.hook.XiaomiIslandHooker
 import io.github.proify.lyricon.xposed.systemui.lyric.LyricDataHub
+import io.github.proify.lyricon.xposed.systemui.lyric.media.MediaSessionLyrics
 import io.github.proify.lyricon.xposed.systemui.meizu.MeizuTickerBridge
 import io.github.proify.lyricon.xposed.systemui.lyric.LyricPrefs
 import io.github.proify.lyricon.xposed.systemui.lyric.StatusBarViewController
@@ -241,12 +245,34 @@ object SystemUIHooker : PackageHooker() {
         val defaultSp = service.getRemotePreferences("default")
         val coreServiceDisable = defaultSp.getBoolean("core_service_disable", false)
 
-        if (!coreServiceDisable) {
+        val inputState = if (!coreServiceDisable) {
             BridgeCentral.initialize(context)
             BridgeCentral.sendBootCompleted()
+            runCatching {
+                val prefs = service.getRemotePreferences(AppBridge.LyricStylePrefs.PREF_NAME_BASE)
+                if (prefs.getBoolean(AppBridge.LyricStylePrefs.KEY_MEDIA_SESSION_LYRICS, false)) {
+                    SystemUIMediaUtils.registerListener(MediaSessionLyrics())
+                    BridgeSourceStatus.Waiting
+                } else BridgeSourceStatus.RestartRequired
+            }.getOrElse {
+                YLog.error(TAG, "Could not initialize MediaSession lyric input", it)
+                BridgeSourceStatus.Unavailable
+            }
         } else {
             YLog.info(TAG, "已禁用内置中心服务")
+            BridgeSourceStatus.CoreDisabled
         }
+        runCatching {
+            BridgeSourceStatus.register(context) {
+                when {
+                    inputState != BridgeSourceStatus.Waiting -> inputState
+                    !SystemUIMediaUtils.isMonitoring -> BridgeSourceStatus.Unavailable
+                    else -> LocalLyricPlayer.activeLyrics()?.let {
+                        BridgeSourceStatus.InUse(it.playerPackage, it.hasWords, it.hasTranslation)
+                    } ?: BridgeSourceStatus.Waiting
+                }
+            }
+        }.onFailure { YLog.error(TAG, "Could not register lyric source status", it) }
 
         val subscriber = LyriconFactory.createSubscriber(appContext!!)
         this.subscriber = subscriber

@@ -11,7 +11,6 @@ import io.github.proify.android.extensions.crc32
 import io.github.proify.lyricon.lyric.model.Song
 import io.github.proify.lyricon.lyric.style.LyricStyle
 import io.github.proify.lyricon.statusbarlyric.StatusBarLyric
-import io.github.proify.lyricon.statusbarlyric.logo.CoverStrategy
 import io.github.proify.lyricon.subscriber.ActivePlayerListener
 import io.github.proify.lyricon.subscriber.ProviderInfo
 import io.github.proify.lyricon.xposed.logger.YLog
@@ -279,24 +278,11 @@ object LyricViewController : ActivePlayerListener,
         val view = controller.lyricView
         view.setSong(null)
         view.setPlaying(false)
+        // 先换来源身份再应用样式：图标策略在 applyStyle 内重新评估，若此时包名仍是旧的
+        // （或为空），会画出空图标，直到用户手动重新应用样式。
+        view.logoView.setSource(provider?.playerPackageName.orEmpty(), provider?.logo)
         controller.updateLyricStyle(LyricPrefs.getLyricStyle())
         view.updateVisibility()
-
-        view.logoView.apply {
-            val pkg = provider?.playerPackageName.orEmpty()
-            this.activePackage = pkg
-//
-//            val cover =
-//                if (pkg.isBlank()) {
-//                    null
-//                } else {
-//                    NotificationCoverHelper.getLatestCoverFile(pkg)
-//                }
-//            this.coverFile = cover
-//            controller.updateCoverThemeColors(cover)
-
-            this.providerLogo = provider?.logo
-        }
     }
 
     /**
@@ -409,29 +395,20 @@ object LyricViewController : ActivePlayerListener,
         updateCoverFile(coverFile)
     }
 
-    private var lastCoverSignature = 0L
+    private var lastCoverSignature: Long? = null
     private var currentCoverFile: File? = null
     private var lastCoverRenderStateLog: String? = null
     private fun updateCoverFile(coverFile: File?, force: Boolean = false) {
         currentCoverFile = coverFile
-        if (coverFile != null) {
-            val signature = coverFile.crc32()
-            if (!force && signature == lastCoverSignature) {
-                YLog.verbose(TAG, "Cover file is the same, skip update")
-                return
-            }
-            lastCoverSignature = signature
-        } else {
-            lastCoverSignature = 0
-        }
+        val signature = coverFile?.crc32()
+        val refreshColors = force || signature != lastCoverSignature
+        lastCoverSignature = signature
 
         updateAllControllers {
-            lyricView.logoView.apply {
-                this.coverFile = coverFile
-                (strategy as? CoverStrategy)?.updateContent()
-            }
+            // 同专辑可能连续收到相同图片。颜色可以复用，但新视图不一定已经绘制过这张封面。
+            lyricView.logoView.coverFile = coverFile
             logCoverRenderState(lyricView)
-            updateCoverThemeColors(coverFile)
+            if (refreshColors) updateCoverThemeColors(coverFile)
         }
     }
 

@@ -41,6 +41,8 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import io.github.proify.android.extensions.defaultSharedPreferences
 import io.github.proify.lyricon.app.R
 import io.github.proify.lyricon.app.activity.lyric.pkg.sheet.AsyncAppIcon
+import io.github.proify.lyricon.app.activity.lyric.provider.BridgeSourceCard
+import io.github.proify.lyricon.app.activity.lyric.provider.bridgeSourceEnabled
 import io.github.proify.lyricon.app.activity.lyric.provider.LyricModule
 import io.github.proify.lyricon.app.activity.lyric.provider.LyricProviderViewModel
 import io.github.proify.lyricon.app.activity.lyric.provider.ModuleTag
@@ -78,6 +80,7 @@ fun ProviderPage(
 ) {
     val groupedModules by viewModel.groupedModules.collectAsState()
     val otherLabel = stringResource(R.string.other)
+    val showBridge = bridgeSourceEnabled()
 
     ProviderPermissionEffect(viewModel, otherLabel)
 
@@ -88,6 +91,13 @@ fun ProviderPage(
         bottomBar = bottomBar,
         actions = { DisplayOptionsAction(viewModel) }
     ) {
+        if (showBridge) {
+            item(key = "source_coloros_bridge") {
+                BridgeSourceCard(viewModel.listStyle == ViewMode.FULL, viewModel.noQueryPermission)
+            }
+            if (groupedModules.isEmpty()) return@AppToolBarListContainer
+        }
+
         if (viewModel.showLoading && groupedModules.isEmpty()) {
             item(key = "state_loading") {
                 Box(
