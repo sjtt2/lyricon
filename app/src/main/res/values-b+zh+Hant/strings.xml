@@ -369,6 +369,7 @@
     <string name="item_flowing_background">流光背景</string>
     <string name="item_summary_flowing_background">把四個標籤頁的背景替換為關於頁同款著色器流光（需 Android 13+）。</string>
     <string name="option_gesture_toggle_clock">切換歌詞與時鐘</string>
+    <string name="option_gesture_expand_capsule">展開流體雲</string>
     <string name="item_clock_restore">歌詞恢復方式</string>
     <string name="option_clock_restore_manual">手動</string>
     <string name="option_clock_restore_seconds">%1$d 秒後自動恢復</string>

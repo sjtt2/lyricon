@@ -578,7 +578,8 @@ private fun GestureActionSpinner(
         LyricGesturePrefs.ACTION_PREVIOUS,
         LyricGesturePrefs.ACTION_NEXT,
         LyricGesturePrefs.ACTION_OPEN_CONTROL,
-        LyricGesturePrefs.ACTION_TOGGLE_CLOCK
+        LyricGesturePrefs.ACTION_TOGGLE_CLOCK,
+        LyricGesturePrefs.ACTION_EXPAND_CAPSULE
     )
 
     val optionItems = listOf(
@@ -588,6 +589,7 @@ private fun GestureActionSpinner(
         DropdownItem(title = stringResource(R.string.option_gesture_next)),
         DropdownItem(title = stringResource(R.string.option_gesture_open_control)),
         DropdownItem(title = stringResource(R.string.option_gesture_toggle_clock)),
+        DropdownItem(title = stringResource(R.string.option_gesture_expand_capsule)),
     )
 
     OpaqueDropdownPopupTheme {

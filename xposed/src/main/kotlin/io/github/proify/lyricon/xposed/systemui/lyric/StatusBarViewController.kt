@@ -557,6 +557,7 @@ class StatusBarViewController(
             LyricGesturePrefs.ACTION_NEXT -> PlaybackControl.next()
             LyricGesturePrefs.ACTION_OPEN_CONTROL -> LyricControlPopup.show(lyricView)
             LyricGesturePrefs.ACTION_TOGGLE_CLOCK -> setUserShowClock(!userShowClock)
+            LyricGesturePrefs.ACTION_EXPAND_CAPSULE -> OplusCapsuleHooker.expandVisibleCapsule()
             else -> YLog.warning(TAG, "Unknown gesture action: $action")
         }
     }

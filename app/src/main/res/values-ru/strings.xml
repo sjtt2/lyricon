@@ -384,6 +384,7 @@
     <string name="dialog_summary_ai_explain_custom_prompt">Оставьте пустым, чтобы использовать промпт по умолчанию. Свой промпт полностью заменяет стандартный.</string>
     <string name="item_ai_explain_reset_prompt">Сбросить по умолчанию</string>
     <string name="option_gesture_toggle_clock">Переключить текст и часы</string>
+    <string name="option_gesture_expand_capsule">Развернуть Fluid Cloud</string>
     <string name="item_clock_restore">Возврат к тексту песни</string>
     <string name="option_clock_restore_manual">Вручную</string>
     <string name="option_clock_restore_seconds">Через %1$d с</string>

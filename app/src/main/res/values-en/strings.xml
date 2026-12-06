@@ -376,6 +376,7 @@
     <string name="dialog_summary_ai_explain_custom_prompt">Leave empty to use the default prompt. A custom prompt fully replaces the default.</string>
     <string name="item_ai_explain_reset_prompt">Reset to default</string>
     <string name="option_gesture_toggle_clock">Toggle lyrics / clock</string>
+    <string name="option_gesture_expand_capsule">Expand Fluid Cloud</string>
     <string name="item_clock_restore">Restore lyrics</string>
     <string name="option_clock_restore_manual">Manually</string>
     <string name="option_clock_restore_seconds">After %1$d s</string>

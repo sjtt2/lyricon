@@ -115,6 +115,9 @@ object AppBridge {
         /** 切换歌词与时钟（临时隐藏歌词，停止播放后复位） */
         const val ACTION_TOGGLE_CLOCK: Int = 5
 
+        /** 展开当前显示的流体云胶囊（ColorOS） */
+        const val ACTION_EXPAND_CAPSULE: Int = 6
+
         /* ---------- 默认值 ---------- */
 
         const val DEFAULT_ENABLED: Boolean = true
