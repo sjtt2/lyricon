@@ -30,7 +30,7 @@
     <string name="restart_system_ui">Перезапустить System UI</string>
     <string name="restart_app">Перезапустить приложение</string>
     <string name="restart_fail">Сбой перезапуска</string>
-    <string name="message_app_restart_fail">Убедитесь, что предоставлен доступ к Root</string>
+    <string name="message_app_restart_fail">Не удалось подтвердить перезапуск System UI. Убедитесь, что System UI входит в область действия Lyricon в LSPosed. После установки или обновления этой функции может потребоваться один ручной перезапуск System UI.</string>
     <string name="activity_settings">Настройки</string>
     <string name="activity_about">О приложении</string>
     <string name="activity_anchor">Якорь</string>

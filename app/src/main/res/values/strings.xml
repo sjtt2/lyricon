@@ -30,7 +30,7 @@
     <string name="restart_system_ui">重启系统界面</string>
     <string name="restart_app">重启软件</string>
     <string name="restart_fail">重启失败</string>
-    <string name="message_app_restart_fail">Root 权限未授予</string>
+    <string name="message_app_restart_fail">无法确认系统界面已重启。请确认 LSPosed 中已为词幕启用「系统界面」作用域；首次安装或升级此功能后，可能需要先手动重启一次系统界面。</string>
     <string name="activity_settings">设置</string>
     <string name="activity_about">关于</string>
     <string name="activity_anchor">锚点</string>

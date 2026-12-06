@@ -73,12 +73,11 @@ import io.github.proify.lyricon.app.ui.tabs.SettingsPage
 import io.github.proify.lyricon.app.compose.custom.miuix.extra.OverlayDialog
 import io.github.proify.lyricon.app.event.SettingChangedEvent
 import io.github.proify.lyricon.app.util.AppThemeUtils
-import io.github.proify.lyricon.app.util.Utils
+import io.github.proify.lyricon.app.util.SystemUiRestarter
 import io.github.proify.lyricon.app.util.collectEvent
 import io.github.proify.lyricon.app.util.editCommit
 import io.github.proify.lyricon.app.util.restartApp
 import io.github.proify.lyricon.common.PackageNames
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -95,7 +94,6 @@ class MainActivity : BaseActivity(), LyriconApp.XposedServiceStateListener {
     private companion object {
         const val PREF_KEY_LAST_VERSION = "last_version"
         private const val TAG = "MainActivity"
-        private const val RESTART_DEBOUNCE_MS = 666L
     }
 
     private val viewModel: MainViewModel by viewModels()
@@ -161,16 +159,22 @@ class MainActivity : BaseActivity(), LyriconApp.XposedServiceStateListener {
     }
 
     private fun restartSystemUI() {
-        if (viewModel.isWaitingForReboot.value) {
-            saveCurrentVersionCode()
-            lifecycleScope.launch {
-                delay(RESTART_DEBOUNCE_MS)
-                viewModel.setWaitingForReboot(false)
+        if (viewModel.isRestartingSystemUi.value) return
+        viewModel.isRestartingSystemUi.value = true
+        lifecycleScope.launch {
+            try {
+                if (SystemUiRestarter.restart(applicationContext)) {
+                    if (viewModel.isWaitingForReboot.value) {
+                        saveCurrentVersionCode()
+                        viewModel.setWaitingForReboot(false)
+                    }
+                    requestSafeModeCheck()
+                } else {
+                    viewModel.showRestartFailedDialog.value = true
+                }
+            } finally {
+                viewModel.isRestartingSystemUi.value = false
             }
-        }
-        val result = Utils.killSystemUI()
-        if (result.result == -1) {
-            viewModel.showRestartFailedDialog.value = true
         }
     }
 
@@ -190,6 +194,7 @@ class MainActivity : BaseActivity(), LyriconApp.XposedServiceStateListener {
     class MainViewModel : ViewModel() {
         private val _safeMode = mutableStateOf(false)
         val showRestartFailedDialog: MutableState<Boolean> = mutableStateOf(false)
+        val isRestartingSystemUi: MutableState<Boolean> = mutableStateOf(false)
         private val _isWaitingForReboot = mutableStateOf(false)
 
         val safeMode: State<Boolean> get() = _safeMode
@@ -334,7 +339,10 @@ class MainActivity : BaseActivity(), LyriconApp.XposedServiceStateListener {
                                     model = viewModel,
                                     shortcutCounts = homeShortcutCounts,
                                     actions = {
-                                        TopBarActions(showRestartMenuState, onRestartSystemUI, onRestartApp)
+                                        TopBarActions(
+                                            showRestartMenuState, onRestartSystemUI, onRestartApp,
+                                            restarting = viewModel.isRestartingSystemUi.value,
+                                        )
                                     },
                                     bottomBar = pageBottomBar
                                 )
@@ -396,10 +404,11 @@ class MainActivity : BaseActivity(), LyriconApp.XposedServiceStateListener {
     private fun TopBarActions(
         showRestartMenu: MutableState<Boolean>,
         onRestartSystemUI: () -> Unit,
-        onRestartApp: () -> Unit
+        onRestartApp: () -> Unit,
+        restarting: Boolean,
     ) {
         Box(modifier = Modifier.padding(end = 14.dp)) {
-            IconButton(onClick = { showRestartMenu.value = true }) {
+            IconButton(onClick = { showRestartMenu.value = true }, enabled = !restarting) {
                 Icon(
                     modifier = Modifier.size(24.dp),
                     imageVector = MiuixIcons.Refresh,

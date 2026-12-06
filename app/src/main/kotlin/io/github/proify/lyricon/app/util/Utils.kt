@@ -78,20 +78,6 @@ object Utils {
             (get.invoke(null, key, "") as? String)?.trim().orEmpty()
         }.getOrNull()?.takeIf { it.isNotBlank() }
     }
-
-//    fun forceStop(packageName: String?): ShellUtils.CommandResult =
-//        ShellUtils.execCmd(
-//            "am force-stop $packageName",
-//            isRoot = true,
-//            isNeedResultMsg = true,
-//        )
-
-    fun killSystemUI(): ShellUtils.CommandResult =
-        ShellUtils.execCmd(
-            "kill -9 $(pgrep systemui)",
-            isRoot = true,
-            isNeedResultMsg = true,
-        )
 }
 
 fun Activity.restartApp() {

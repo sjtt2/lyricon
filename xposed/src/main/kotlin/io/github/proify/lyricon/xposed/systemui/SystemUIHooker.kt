@@ -47,6 +47,7 @@ import io.github.proify.lyricon.xposed.systemui.lyric.StatusBarViewManager
 import io.github.proify.lyricon.xposed.systemui.util.CrashDetector
 import io.github.proify.lyricon.xposed.systemui.util.NotificationCoverHelper
 import io.github.proify.lyricon.xposed.systemui.util.SystemUIMediaUtils
+import io.github.proify.lyricon.xposed.systemui.util.SystemUiRestartReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -119,6 +120,13 @@ object SystemUIHooker : PackageHooker() {
         }
 
         initCrashDataChannel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                SystemUiRestartReceiver.register(context)
+            } catch (e: RuntimeException) {
+                YLog.error(TAG, "Cannot register SystemUI restart receiver", e)
+            }
+        }
         if (!isSafeMode) {
             onAppCreate()
         } else {
