@@ -10,7 +10,7 @@ plugins {
     id("com.mikepenz.aboutlibraries.plugin.android") version "15.1.1" apply false
 }
 
-extra["appPackageName"] = "io.github.kifranei.lyricon.fork"
+extra["appPackageName"] = "io.github.sjtt2.lyricon.fork"
 extra["appVersionCode"] = 58
 extra["appVersionName"] = "1.0.40-rc5"
 extra["compileSdkVersion"] = 37

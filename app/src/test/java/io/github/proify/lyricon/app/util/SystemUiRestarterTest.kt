@@ -1,6 +1,7 @@
 package io.github.proify.lyricon.app.util
 
 import io.github.proify.lyricon.app.bridge.SystemUiRestartProtocol
+import io.github.proify.lyricon.common.PackageNames
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,7 +9,7 @@ import org.junit.Test
 
 class SystemUiRestarterTest {
     @Test fun `accept only the OS reported app package and uid`() {
-        val app = "io.github.kifranei.lyricon.fork"
+        val app = PackageNames.APPLICATION
         assertTrue(SystemUiRestartProtocol.isTrustedSender(app, 10456, app, 10456))
         assertFalse(SystemUiRestartProtocol.isTrustedSender(app, 10456, app, 2000))
         assertFalse(SystemUiRestartProtocol.isTrustedSender(app, 10456, "other.app", 10456))
