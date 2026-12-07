@@ -11,8 +11,8 @@ plugins {
 }
 
 extra["appPackageName"] = "io.github.sjtt2.lyricon.fork"
-extra["appVersionCode"] = 58
-extra["appVersionName"] = "1.0.40-rc5"
+extra["appVersionCode"] = 59
+extra["appVersionName"] = "0.1.0"
 extra["compileSdkVersion"] = 37
 extra["targetSdkVersion"] = 37
 extra["minSdkVersion"] = 29

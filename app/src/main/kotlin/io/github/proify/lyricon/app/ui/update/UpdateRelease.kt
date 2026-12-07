@@ -15,7 +15,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /** Fork 的发布仓库；检查更新与「前往发布页」都指向这里。 */
-const val UPDATE_REPO = "Kifranei/lyricon"
+const val UPDATE_REPO = "sjtt2/lyricon"
 const val UPDATE_RELEASES_URL = "https://github.com/$UPDATE_REPO/releases"
 
 private const val LATEST_RELEASE_API = "https://api.github.com/repos/$UPDATE_REPO/releases/latest"
